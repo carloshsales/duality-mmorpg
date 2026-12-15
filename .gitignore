@@ -1,0 +1,7 @@
+.godot/
+export/
+.env
+*.log
+Thumbs.db
+.DS_Store
+node_modules/
