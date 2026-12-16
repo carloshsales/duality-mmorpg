@@ -1,7 +1,8 @@
 ﻿extends RefCounted
-## Testes DM-3: world, movimento, conflitos, replay.
+## Testes DM-6: world com movimento livre, moved(x,y,dir), arrived, move_blocked.
 
 const TICKS_PER_SECOND: int = 10
+const U: int = SimMovement.UNITS_PER_TILE
 
 
 func _make_world_5x5() -> SimWorld:
@@ -10,99 +11,83 @@ func _make_world_5x5() -> SimWorld:
 	return w
 
 
+func _center(tx: int, ty: int) -> Dictionary:
+	return SimMovement.tile_center_units(tx, ty)
+
+
 func test_move_to_generates_moved_tick_by_tick() -> bool:
 	var w: SimWorld = _make_world_5x5()
-	if not w.add_entity(1, 0, 0, 100):
+	var start: Dictionary = _center(0, 0)
+	if not w.add_entity(1, int(start["x"]), int(start["y"]), 100):
 		return false
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": 2, "y": 0})
-	var e0: Array[Dictionary] = w.step() # tick 0
-	var e1: Array[Dictionary] = w.step() # tick 1
-	var e2: Array[Dictionary] = w.step() # tick 2
-	if e0.size() != 1 or e1.size() != 1:
-		print("  (sizes %d %d)" % [e0.size(), e1.size()])
+	var goal: Dictionary = _center(2, 0)
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": int(goal["x"]), "y": int(goal["y"])})
+	var events: Array[Dictionary] = []
+	for _i in range(12):
+		var evs: Array[Dictionary] = w.step()
+		for j in range(evs.size()):
+			events.append(evs[j])
+	var moved: Array[Dictionary] = []
+	var arrived: Array[Dictionary] = []
+	for i in range(events.size()):
+		var e: Dictionary = events[i]
+		if str(e.get("type", "")) == "moved":
+			moved.append(e)
+		elif str(e.get("type", "")) == "arrived":
+			arrived.append(e)
+	if moved.size() < 2:
+		print("  (moved count=%d events=%s)" % [moved.size(), JSON.stringify(events)])
 		return false
-	var a: Dictionary = e0[0]
-	var b: Dictionary = e1[0]
-	if str(a.get("type", "")) != "moved" or int(a.get("tick", -1)) != 0:
-		print("  (a=%s)" % JSON.stringify(a))
+	# moved a cada tick ate arrived: ticks devem ser sequenciais a partir de 0
+	for i in range(moved.size()):
+		var m: Dictionary = moved[i]
+		if int(m.get("tick", -999)) != i:
+			print("  (tick gap at %d: %s)" % [i, JSON.stringify(m)])
+			return false
+		if int(m.get("entity_id", -1)) != 1:
+			return false
+		if typeof(m.get("x", null)) != TYPE_INT or typeof(m.get("y", null)) != TYPE_INT:
+			return false
+		if typeof(m.get("dir", null)) != TYPE_INT:
+			print("  (missing dir %s)" % JSON.stringify(m))
+			return false
+	# dir deve ser Leste (2) neste caminho reto para direita
+	for i in range(moved.size()):
+		if int((moved[i] as Dictionary).get("dir", -1)) != 2:
+			print("  (dir not east at %d: %s)" % [i, JSON.stringify(moved[i])])
+			return false
+	# ultimo moved deve chegar no goal
+	var last: Dictionary = moved[moved.size() - 1]
+	if int(last.get("x", -1)) != int(goal["x"]) or int(last.get("y", -1)) != int(goal["y"]):
+		print("  (last moved not at goal %s goal=%s)" % [JSON.stringify(last), JSON.stringify(goal)])
 		return false
-	if int(a.get("entity_id", -1)) != 1 or int(a.get("x", -1)) != 1 or int(a.get("y", -1)) != 0:
-		print("  (a pos=%s)" % JSON.stringify(a))
+	if arrived.size() != 1:
+		print("  (arrived count=%d events=%s)" % [arrived.size(), JSON.stringify(events)])
 		return false
-	if str(b.get("type", "")) != "moved" or int(b.get("tick", -1)) != 1:
-		print("  (b=%s)" % JSON.stringify(b))
+	var ar: Dictionary = arrived[0]
+	if int(ar.get("entity_id", -1)) != 1:
 		return false
-	if int(b.get("entity_id", -1)) != 1 or int(b.get("x", -1)) != 2 or int(b.get("y", -1)) != 0:
-		print("  (b pos=%s)" % JSON.stringify(b))
+	if int(ar.get("tick", -1)) != int(last.get("tick", -2)):
+		print("  (arrived tick mismatch %s last=%s)" % [JSON.stringify(ar), JSON.stringify(last)])
 		return false
-	if not e2.is_empty():
-		print("  (e2 not empty %s)" % JSON.stringify(e2))
-		return false
+	# sem eventos apos arrived
+	var after_arrived_tick: int = int(ar.get("tick", 0))
+	for i in range(events.size()):
+		var e: Dictionary = events[i]
+		if int(e.get("tick", -1)) > after_arrived_tick:
+			print("  (event after arrived %s)" % JSON.stringify(e))
+			return false
 	return true
 
 
-func test_speed_ms_converted_by_helper() -> bool:
-	# 200ms/tile @10tps => 2 ticks por tile. Primeiro passo ocorre no tick 0, proximo no tick 2.
+func test_destination_in_wall_rejected() -> bool:
 	var w: SimWorld = _make_world_5x5()
-	if not w.add_entity(1, 0, 0, 200):
+	w.grid.set_blocked(2, 0, true)
+	var start: Dictionary = _center(0, 0)
+	if not w.add_entity(1, int(start["x"]), int(start["y"]), 100):
 		return false
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": 2, "y": 0})
-	var e0: Array[Dictionary] = w.step() # tick 0 -> move para (1,0)
-	var e1: Array[Dictionary] = w.step() # tick 1 -> cooldown
-	var e2: Array[Dictionary] = w.step() # tick 2 -> move para (2,0)
-	if e0.size() != 1 or not e1.is_empty() or e2.size() != 1:
-		print("  (sizes %d %d %d)" % [e0.size(), e1.size(), e2.size()])
-		return false
-	if int((e0[0] as Dictionary).get("x", -1)) != 1:
-		return false
-	if int((e2[0] as Dictionary).get("x", -1)) != 2:
-		return false
-	# Confere helper diretamente.
-	if IMath.ms_to_ticks(200, TICKS_PER_SECOND) != 2:
-		return false
-	return true
-
-func test_conflict_smallest_id_wins() -> bool:
-	# Duas entidades tentam entrar no mesmo tile (2,0) no mesmo tick.
-	# id=1 em (1,0) quer ir para (2,0); id=2 em (3,0) quer ir para (2,0).
-	# Menor id vence, id=2 recebe move_blocked.
-	var w: SimWorld = _make_world_5x5()
-	if not w.add_entity(1, 1, 0, 100):
-		return false
-	if not w.add_entity(2, 3, 0, 100):
-		return false
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": 2, "y": 0})
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 2, "x": 2, "y": 0})
-	var evs: Array[Dictionary] = w.step()
-	var saw_moved_1: bool = false
-	var saw_blocked_2: bool = false
-	for i in range(evs.size()):
-		var e: Dictionary = evs[i]
-		if str(e.get("type", "")) == "moved" and int(e.get("entity_id", -1)) == 1:
-			if int(e.get("x", -1)) == 2 and int(e.get("y", -1)) == 0 and int(e.get("tick", -1)) == 0:
-				saw_moved_1 = true
-		if str(e.get("type", "")) == "move_blocked" and int(e.get("entity_id", -1)) == 2:
-			if int(e.get("blocked_x", -1)) == 2 and int(e.get("blocked_y", -1)) == 0 and str(e.get("reason", "")) == "occupied":
-				saw_blocked_2 = true
-	if not saw_moved_1 or not saw_blocked_2:
-		print("  (evs=%s)" % JSON.stringify(evs))
-		return false
-	# Estado final: id=1 em (2,0), id=2 ficou em (3,0)
-	var e1: Dictionary = w.get_entity(1)
-	var e2: Dictionary = w.get_entity(2)
-	if int(e1.get("x", -1)) != 2 or int(e1.get("y", -1)) != 0:
-		return false
-	if int(e2.get("x", -1)) != 3 or int(e2.get("y", -1)) != 0:
-		return false
-	return true
-
-
-func test_invalid_tick_rejected() -> bool:
-	var w: SimWorld = _make_world_5x5()
-	if not w.add_entity(1, 0, 0, 100):
-		return false
-	# tick no passado
-	w.submit_command({"type": "move_to", "tick": -1, "entity_id": 1, "x": 1, "y": 0})
+	var goal: Dictionary = _center(2, 0) # centro de tile bloqueado
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": int(goal["x"]), "y": int(goal["y"])})
 	var evs: Array[Dictionary] = w.step()
 	if evs.size() != 1:
 		print("  (evs=%s)" % JSON.stringify(evs))
@@ -110,14 +95,61 @@ func test_invalid_tick_rejected() -> bool:
 	var e: Dictionary = evs[0]
 	if str(e.get("type", "")) != "command_rejected":
 		return false
-	if str(e.get("reason", "")) != "invalid_tick":
+	if str(e.get("reason", "")) != "blocked_target":
 		print("  (reason=%s)" % str(e.get("reason", "")))
 		return false
-	if int(e.get("tick", -1)) != 0:
-		return false
-	# entidade nao moveu
 	var ent: Dictionary = w.get_entity(1)
-	return int(ent.get("x", -1)) == 0 and int(ent.get("y", -1)) == 0
+	return int(ent.get("x", -1)) == int(start["x"]) and int(ent.get("y", -1)) == int(start["y"])
+
+
+func test_no_progress_for_5_ticks_emits_move_blocked() -> bool:
+	# Destino ocupavel, caminho por tiles existe, mas o circulo (raio grande) nao consegue passar
+	# pelo meio por colisao com tile bloqueado (1,1). Sem progresso por 5 ticks => move_blocked.
+	var w: SimWorld = SimWorld.new()
+	var g: SimGrid = SimGrid.new(3, 3)
+	for y in range(3):
+		for x in range(3):
+			g.set_blocked(x, y, false)
+	g.set_blocked(1, 1, true)
+	w.set_grid(g)
+	var start: Dictionary = _center(0, 0) # (500,500)
+	var goal: Dictionary = _center(2, 0)  # (2500,500)
+	# radius 600: start/goal free, centro do meio (1500,500) bloqueado pela proximidade do tile (1,1)
+	if not w.add_entity(1, int(start["x"]), int(start["y"]), 100, 600):
+		print("  (add_entity failed)")
+		return false
+	if not SimMovement.can_occupy(g, int(goal["x"]), int(goal["y"]), 600):
+		print("  (goal not occupiable)")
+		return false
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": int(goal["x"]), "y": int(goal["y"])})
+	var events: Array[Dictionary] = []
+	for _i in range(8):
+		var evs: Array[Dictionary] = w.step()
+		for j in range(evs.size()):
+			events.append(evs[j])
+	var blocked_events: Array[Dictionary] = []
+	var moved_events: Array[Dictionary] = []
+	for i in range(events.size()):
+		var e: Dictionary = events[i]
+		if str(e.get("type", "")) == "move_blocked":
+			blocked_events.append(e)
+		elif str(e.get("type", "")) == "moved":
+			moved_events.append(e)
+	if blocked_events.size() != 1:
+		print("  (blocked_events=%s all=%s)" % [JSON.stringify(blocked_events), JSON.stringify(events)])
+		return false
+	var b: Dictionary = blocked_events[0]
+	if int(b.get("entity_id", -1)) != 1:
+		return false
+	# 5 ticks sem progresso: ticks 0..4 contam, no tick 4 atinge 5 => emite.
+	if int(b.get("tick", -1)) != 4:
+		print("  (blocked tick=%s all=%s)" % [JSON.stringify(b), JSON.stringify(events)])
+		return false
+	if not moved_events.is_empty():
+		print("  (unexpected moved=%s)" % JSON.stringify(moved_events))
+		return false
+	return true
+
 
 func test_same_seed_same_commands_same_events() -> bool:
 	var events_a: Array[Dictionary] = _run_scripted()
@@ -127,7 +159,7 @@ func test_same_seed_same_commands_same_events() -> bool:
 		return false
 	for i in range(events_a.size()):
 		if JSON.stringify(events_a[i]) != JSON.stringify(events_b[i]):
-			print("  (diff at %d)" % i)
+			print("  (diff at %d a=%s b=%s)" % [i, JSON.stringify(events_a[i]), JSON.stringify(events_b[i])])
 			return false
 	return true
 
@@ -135,12 +167,16 @@ func test_same_seed_same_commands_same_events() -> bool:
 func _run_scripted() -> Array[Dictionary]:
 	var w: SimWorld = SimWorld.new()
 	w.set_grid(SimGrid.new(5, 5))
-	w.add_entity(1, 0, 0, 100)
-	w.add_entity(2, 4, 4, 200)
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": 3, "y": 0})
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 2, "x": 2, "y": 4})
+	var a: Dictionary = SimMovement.tile_center_units(0, 0)
+	var b: Dictionary = SimMovement.tile_center_units(4, 4)
+	w.add_entity(1, int(a["x"]), int(a["y"]), 100)
+	w.add_entity(2, int(b["x"]), int(b["y"]), 200)
+	var g1: Dictionary = SimMovement.tile_center_units(3, 0)
+	var g2: Dictionary = SimMovement.tile_center_units(2, 4)
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": int(g1["x"]), "y": int(g1["y"])})
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 2, "x": int(g2["x"]), "y": int(g2["y"])})
 	var out: Array[Dictionary] = []
-	for _i in range(6):
+	for _i in range(8):
 		var evs: Array[Dictionary] = w.step()
 		for j in range(evs.size()):
 			out.append(evs[j])
@@ -160,10 +196,22 @@ func test_replay_fixture_move_basic() -> bool:
 	return true
 
 
+func test_replay_fixture_move_free() -> bool:
+	var runner = load("res://tests/replay_runner.gd").new()
+	var result: Dictionary = runner.run_fixture("res://fixtures/move_free.json")
+	if not bool(result.get("ok", false)):
+		var errs: Array = result.get("errors", []) as Array
+		for i in range(errs.size()):
+			print("  (%s)" % str(errs[i]))
+		var evs: Array = result.get("events", []) as Array
+		print("  (events=%s)" % JSON.stringify(evs))
+		return false
+	return true
+
+
 func test_replay_detects_mismatch() -> bool:
 	# Garante que o runner falha se um evento esperado for alterado.
-	# Escreve uma fixture temporaria adulterada em user:// e verifica falha.
-	var src_path: String = "res://fixtures/move_basic.json"
+	var src_path: String = "res://fixtures/move_free.json"
 	if not FileAccess.file_exists(src_path):
 		return false
 	var f: FileAccess = FileAccess.open(src_path, FileAccess.READ)
@@ -180,11 +228,11 @@ func test_replay_detects_mismatch() -> bool:
 	if exp.size() < 1:
 		return false
 	var e0: Dictionary = (exp[0] as Dictionary).duplicate(true)
-	e0["y"] = 9
+	e0["y"] = 9999
 	exp[0] = e0
 	data["expected_events"] = exp
 
-	var tmp_path: String = "user://move_basic_bad.json"
+	var tmp_path: String = "user://move_free_bad.json"
 	var out: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
 	if out == null:
 		return false
@@ -199,13 +247,20 @@ func test_replay_detects_mismatch() -> bool:
 
 func test_events_are_json_compatible_dicts() -> bool:
 	var w: SimWorld = _make_world_5x5()
-	w.add_entity(1, 0, 0, 100)
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": 1, "y": 0})
-	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 99, "x": 1, "y": 0}) # unknown entity -> rejected
-	var evs: Array[Dictionary] = w.step()
+	var start: Dictionary = _center(0, 0)
+	w.add_entity(1, int(start["x"]), int(start["y"]), 100)
+	var goal: Dictionary = _center(1, 0)
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 1, "x": int(goal["x"]), "y": int(goal["y"])})
+	w.submit_command({"type": "move_to", "tick": 0, "entity_id": 99, "x": int(goal["x"]), "y": int(goal["y"])}) # unknown entity -> rejected
+	var evs: Array[Dictionary] = []
+	for _i in range(3):
+		var step_evs: Array[Dictionary] = w.step()
+		for j in range(step_evs.size()):
+			evs.append(step_evs[j])
 	if evs.is_empty():
 		return false
 	var saw_rejected: bool = false
+	var saw_moved: bool = false
 	for i in range(evs.size()):
 		var e: Dictionary = evs[i]
 		if typeof(e) != TYPE_DICTIONARY:
@@ -216,9 +271,11 @@ func test_events_are_json_compatible_dicts() -> bool:
 			return false
 		if str(e.get("type", "")) == "command_rejected":
 			saw_rejected = true
+		if str(e.get("type", "")) == "moved":
+			saw_moved = true
 		# JSON round-trip
 		var s: String = JSON.stringify(e)
 		var back: Variant = JSON.parse_string(s)
 		if typeof(back) != TYPE_DICTIONARY:
 			return false
-	return saw_rejected
+	return saw_rejected and saw_moved

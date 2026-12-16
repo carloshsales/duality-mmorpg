@@ -3,6 +3,8 @@ extends RefCounted
 ## Mundo deterministico da sim. Tick fixo, comandos por tick, eventos JSON-compativeis.
 
 const TICKS_PER_SECOND: int = 10
+const DEFAULT_RADIUS_UNITS: int = 300
+const MOVE_BLOCKED_TICKS: int = 5
 
 var tick: int = 0
 var grid: SimGrid = SimGrid.new(0, 0)
@@ -23,21 +25,35 @@ func set_grid(new_grid: SimGrid) -> void:
 	grid = new_grid
 
 
-func add_entity(entity_id: int, x: int, y: int, speed_ms_per_tile: int) -> bool:
+func add_entity(entity_id: int, x: int, y: int, speed_ms_per_tile: int, radius_units: int = DEFAULT_RADIUS_UNITS) -> bool:
 	if _find_entity_index(entity_id) != -1:
 		return false
-	if grid == null or not grid.in_bounds(x, y) or grid.is_blocked(x, y):
+	if grid == null:
 		return false
-	if _entity_at(x, y) != -1:
+	# Aceita posicao em subunidades. Rejeita se fora dos limites ou dentro de parede.
+	if not _point_in_bounds(x, y):
 		return false
+	if not SimMovement.can_occupy(grid, x, y, radius_units):
+		return false
+	var ticks_per_tile: int = IMath.ms_to_ticks(speed_ms_per_tile, TICKS_PER_SECOND)
+	if ticks_per_tile < 1:
+		ticks_per_tile = 1
+	var step_units: int = IMath.floor_div(SimMovement.UNITS_PER_TILE, ticks_per_tile)
+	if step_units < 1:
+		step_units = 1
 	var e: Dictionary = {
 		"id": entity_id,
 		"x": x,
 		"y": y,
 		"speed_ms_per_tile": speed_ms_per_tile,
-		"move_ticks_per_tile": IMath.ms_to_ticks(speed_ms_per_tile, TICKS_PER_SECOND),
-		"path": [] as Array[Dictionary],
-		"cooldown": 0,
+		"step_units": step_units,
+		"radius": radius_units,
+		"waypoints": [] as Array[Dictionary],
+		"wp_index": 0,
+		"target_x": x,
+		"target_y": y,
+		"no_progress_ticks": 0,
+		"moving": false,
 	}
 	_entities.append(e)
 	_sort_entities()
@@ -48,7 +64,6 @@ func get_entity(entity_id: int) -> Dictionary:
 	var idx: int = _find_entity_index(entity_id)
 	if idx == -1:
 		return {}
-	# Retorna copia rasa para nao expor estado interno.
 	var src: Dictionary = _entities[idx]
 	return {
 		"id": int(src.get("id", 0)),
@@ -57,9 +72,9 @@ func get_entity(entity_id: int) -> Dictionary:
 		"speed_ms_per_tile": int(src.get("speed_ms_per_tile", 0)),
 	}
 
+
 func submit_command(cmd: Dictionary) -> void:
 	# Armazena comando; validacao/consumo acontece no step do tick correspondente.
-	# Copia campos conhecidos (sem iterar Dictionary).
 	var stored: Dictionary = {
 		"type": cmd.get("type", null),
 		"tick": cmd.get("tick", null),
@@ -115,6 +130,7 @@ func _apply_command(cmd: Dictionary, events: Array[Dictionary]) -> void:
 		return
 	events.append(_reject_event(cmd, "unknown_type"))
 
+
 func _apply_move_to(cmd: Dictionary, events: Array[Dictionary]) -> void:
 	var entity_v: Variant = cmd.get("entity_id", null)
 	var tx_v: Variant = cmd.get("x", null)
@@ -129,146 +145,145 @@ func _apply_move_to(cmd: Dictionary, events: Array[Dictionary]) -> void:
 	if idx == -1:
 		events.append(_reject_event(cmd, "unknown_entity"))
 		return
-	if grid == null or not grid.in_bounds(tx, ty):
+	if grid == null or not _point_in_bounds(tx, ty):
 		events.append(_reject_event(cmd, "out_of_bounds"))
 		return
-	if grid.is_blocked(tx, ty):
+	var e: Dictionary = _entities[idx]
+	var radius: int = int(e.get("radius", DEFAULT_RADIUS_UNITS))
+	if not SimMovement.can_occupy(grid, tx, ty, radius):
 		events.append(_reject_event(cmd, "blocked_target"))
 		return
-	var e: Dictionary = _entities[idx]
+
 	var sx: int = int(e.get("x", 0))
 	var sy: int = int(e.get("y", 0))
-	var path: Array[Dictionary] = SimAStar.find_path(grid, sx, sy, tx, ty)
-	if path.is_empty():
-		# Ja esta no destino: aceita sem erro e sem movimento.
-		if sx == tx and sy == ty:
-			# limpa caminho pendente
-			e["path"] = [] as Array[Dictionary]
-			e["cooldown"] = 0
-			_entities[idx] = e
-			return
-		events.append(_reject_event(cmd, "no_path"))
+	if sx == tx and sy == ty:
+		e["waypoints"] = [] as Array[Dictionary]
+		e["wp_index"] = 0
+		e["target_x"] = tx
+		e["target_y"] = ty
+		e["no_progress_ticks"] = 0
+		e["moving"] = false
+		_entities[idx] = e
 		return
-	e["path"] = path
-	e["cooldown"] = 0
+
+	var start_tile_x: int = SimMovement.units_to_tile(sx)
+	var start_tile_y: int = SimMovement.units_to_tile(sy)
+	var goal_tile_x: int = SimMovement.units_to_tile(tx)
+	var goal_tile_y: int = SimMovement.units_to_tile(ty)
+	var waypoints: Array[Dictionary] = [] as Array[Dictionary]
+	if start_tile_x != goal_tile_x or start_tile_y != goal_tile_y:
+		var tile_path: Array[Dictionary] = SimAStar.find_path(grid, start_tile_x, start_tile_y, goal_tile_x, goal_tile_y)
+		if tile_path.is_empty():
+			events.append(_reject_event(cmd, "no_path"))
+			return
+		var centers: Array[Dictionary] = SimMovement.path_tiles_to_centers(tile_path)
+		waypoints = SimMovement.smooth_waypoints(grid, sx, sy, centers, radius, 250)
+	# Garante destino final como ultimo waypoint.
+	if waypoints.is_empty():
+		waypoints.append({"x": tx, "y": ty})
+	else:
+		var last: Dictionary = waypoints[waypoints.size() - 1]
+		if int(last.get("x", 0)) != tx or int(last.get("y", 0)) != ty:
+			waypoints.append({"x": tx, "y": ty})
+			waypoints = SimMovement.smooth_waypoints(grid, sx, sy, waypoints, radius, 250)
+			if waypoints.is_empty() or int((waypoints[waypoints.size() - 1] as Dictionary).get("x", -1)) != tx or int((waypoints[waypoints.size() - 1] as Dictionary).get("y", -1)) != ty:
+				waypoints.append({"x": tx, "y": ty})
+
+	e["waypoints"] = waypoints
+	e["wp_index"] = 0
+	e["target_x"] = tx
+	e["target_y"] = ty
+	e["no_progress_ticks"] = 0
+	e["moving"] = true
 	_entities[idx] = e
 
 
 func _resolve_movement(events: Array[Dictionary]) -> void:
-	# Ocupacao atual por tile_key -> entity_id. Construida em ordem de id (entidades ordenadas).
-	var reserved: Dictionary = {} # tile_key -> entity_id
+	# Ordem fixa por id. Sem colisao entre entidades (fora de escopo).
 	for i in range(_entities.size()):
 		var e: Dictionary = _entities[i]
-		var k: int = _tile_key(int(e.get("x", 0)), int(e.get("y", 0)))
-		reserved[k] = int(e.get("id", 0))
-
-	# Primeiro passe: entidades prontas para tentar mover neste tick.
-	var wants: Array[Dictionary] = []
-	for i in range(_entities.size()):
-		var e: Dictionary = _entities[i]
-		var path_v: Variant = e.get("path", [] as Array[Dictionary])
-		var path: Array[Dictionary] = path_v as Array[Dictionary]
-		if path.is_empty():
+		if not bool(e.get("moving", false)):
 			continue
-		var cooldown: int = int(e.get("cooldown", 0))
-		if cooldown > 0:
-			cooldown -= 1
-			e["cooldown"] = cooldown
+		var waypoints: Array[Dictionary] = e.get("waypoints", [] as Array[Dictionary]) as Array[Dictionary]
+		var wp_index: int = int(e.get("wp_index", 0))
+		if wp_index < 0 or wp_index >= waypoints.size():
+			e["moving"] = false
+			e["waypoints"] = [] as Array[Dictionary]
+			e["wp_index"] = 0
+			e["no_progress_ticks"] = 0
 			_entities[i] = e
-			if cooldown > 0:
-				continue
-			# cooldown chegou a 0 neste tick: tenta mover
-		# cooldown == 0: tenta mover
-		var next: Dictionary = path[0]
-		var nx: int = int(next.get("x", 0))
-		var ny: int = int(next.get("y", 0))
-		wants.append({
-			"idx": i,
-			"entity_id": int(e.get("id", 0)),
-			"from_x": int(e.get("x", 0)),
-			"from_y": int(e.get("y", 0)),
-			"to_x": nx,
-			"to_y": ny,
-			"to_key": _tile_key(nx, ny),
-		})
-
-	# Ordenar intents por entity_id (menor vence). _entities ja esta em ordem de id,
-	# mas ordenar por id explicita a regra.
-	wants.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a.get("entity_id", 0)) < int(b.get("entity_id", 0))
-	)
-
-	for w_i in range(wants.size()):
-		var w: Dictionary = wants[w_i]
-		var eidx: int = int(w.get("idx", -1))
-		if eidx < 0 or eidx >= _entities.size():
 			continue
-		var e: Dictionary = _entities[eidx]
-		var entity_id: int = int(w.get("entity_id", 0))
-		var from_x: int = int(w.get("from_x", 0))
-		var from_y: int = int(w.get("from_y", 0))
-		var to_x: int = int(w.get("to_x", 0))
-		var to_y: int = int(w.get("to_y", 0))
-		var to_key: int = int(w.get("to_key", 0))
-		var from_key: int = _tile_key(from_x, from_y)
 
-		# Se o destino virou bloqueado por parede (nao deveria mudar), ou reservado por outro.
-		var blocked: bool = false
-		var reason: String = "occupied"
-		if grid == null or not grid.in_bounds(to_x, to_y) or grid.is_blocked(to_x, to_y):
-			blocked = true
-			reason = "blocked"
-		elif reserved.has(to_key) and int(reserved[to_key]) != entity_id:
-			blocked = true
-			reason = "occupied"
+		var cur_x: int = int(e.get("x", 0))
+		var cur_y: int = int(e.get("y", 0))
+		var step_units: int = int(e.get("step_units", 1))
+		var radius: int = int(e.get("radius", DEFAULT_RADIUS_UNITS))
+		var wp: Dictionary = waypoints[wp_index]
+		var wx: int = int(wp.get("x", 0))
+		var wy: int = int(wp.get("y", 0))
 
-		if blocked:
-			# Bloqueia movimento: limpa caminho e emite evento.
-			e["path"] = [] as Array[Dictionary]
-			e["cooldown"] = 0
-			_entities[eidx] = e
+		var move_res: Dictionary = SimMovement.move_with_slide(grid, cur_x, cur_y, wx, wy, step_units, radius)
+		var nx: int = int(move_res.get("x", cur_x))
+		var ny: int = int(move_res.get("y", cur_y))
+		var blocked: bool = bool(move_res.get("blocked", false))
+		var moved: bool = (nx != cur_x or ny != cur_y)
+
+		if moved:
+			var dir: int = SimMovement.dir8_from_delta(nx - cur_x, ny - cur_y)
+			e["x"] = nx
+			e["y"] = ny
+			e["no_progress_ticks"] = 0
+			events.append({
+				"type": "moved",
+				"tick": tick,
+				"entity_id": int(e.get("id", 0)),
+				"x": nx,
+				"y": ny,
+				"dir": dir,
+			})
+			# Avanca waypoint se chegou no waypoint atual.
+			if nx == wx and ny == wy:
+				wp_index += 1
+				e["wp_index"] = wp_index
+			# Chegou ao destino final?
+			var tx: int = int(e.get("target_x", nx))
+			var ty: int = int(e.get("target_y", ny))
+			if nx == tx and ny == ty:
+				e["moving"] = false
+				e["waypoints"] = [] as Array[Dictionary]
+				e["wp_index"] = 0
+				e["no_progress_ticks"] = 0
+				events.append({
+					"type": "arrived",
+					"tick": tick,
+					"entity_id": int(e.get("id", 0)),
+				})
+			_entities[i] = e
+			continue
+
+		# Sem progresso neste tick.
+		var no_prog: int = int(e.get("no_progress_ticks", 0)) + 1
+		e["no_progress_ticks"] = no_prog
+		# Se waypoint atual ficou inalcancavel por bloqueio/sem movimento, tenta proximo? Nao: spec pede move_blocked apos 5 ticks sem progresso.
+		if no_prog >= MOVE_BLOCKED_TICKS:
+			e["moving"] = false
+			e["waypoints"] = [] as Array[Dictionary]
+			e["wp_index"] = 0
+			e["no_progress_ticks"] = 0
+			_entities[i] = e
 			events.append({
 				"type": "move_blocked",
 				"tick": tick,
-				"entity_id": entity_id,
-				"x": from_x,
-				"y": from_y,
-				"blocked_x": to_x,
-				"blocked_y": to_y,
-				"reason": reason,
+				"entity_id": int(e.get("id", 0)),
+				"reason": "no_progress",
 			})
-			continue
-
-		# Move: libera tile antigo, ocupa novo.
-		if reserved.has(from_key) and int(reserved[from_key]) == entity_id:
-			reserved.erase(from_key)
-		reserved[to_key] = entity_id
-		e["x"] = to_x
-		e["y"] = to_y
-		var path: Array[Dictionary] = e.get("path", [] as Array[Dictionary]) as Array[Dictionary]
-		var new_path: Array[Dictionary] = []
-		for pi in range(path.size()):
-			if pi == 0:
-				continue
-			new_path.append(path[pi])
-		e["path"] = new_path
-		# Define cooldown para o proximo passo (se houver).
-		if new_path.is_empty():
-			e["cooldown"] = 0
 		else:
-			var per_tile: int = int(e.get("move_ticks_per_tile", 1))
-			if per_tile < 1:
-				per_tile = 1
-			# cooldown conta ticks ate o proximo passo; gastamos este tick para mover.
-			e["cooldown"] = per_tile - 1
-		_entities[eidx] = e
-		events.append({
-			"type": "moved",
-			"tick": tick,
-			"entity_id": entity_id,
-			"x": to_x,
-			"y": to_y,
-		})
+			_entities[i] = e
+			# bloqueio pontual sem progresso acumulado suficiente nao emite evento (silencioso ate limite)
+			# mas mantem estado para tentar novamente no proximo tick.
+			if blocked:
+				pass
+
 
 func _reject_event(cmd: Dictionary, reason: String) -> Dictionary:
 	var ev: Dictionary = {
@@ -293,21 +308,16 @@ func _find_entity_index(entity_id: int) -> int:
 	return -1
 
 
-func _entity_at(x: int, y: int) -> int:
-	for i in range(_entities.size()):
-		var e: Dictionary = _entities[i]
-		if int(e.get("x", -999999)) == x and int(e.get("y", -999999)) == y:
-			return int(e.get("id", -1))
-	return -1
-
-
 func _sort_entities() -> void:
 	_entities.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("id", 0)) < int(b.get("id", 0))
 	)
 
 
-func _tile_key(x: int, y: int) -> int:
-	# Chave inteira deterministica. Assume coords dentro da grade.
-	return y * grid.width + x
-
+func _point_in_bounds(x: int, y: int) -> bool:
+	# Limites em subunidades: [0, width*UNITS_PER_TILE] x [0, height*UNITS_PER_TILE]
+	if grid == null:
+		return false
+	var max_x: int = grid.width * SimMovement.UNITS_PER_TILE
+	var max_y: int = grid.height * SimMovement.UNITS_PER_TILE
+	return x >= 0 and y >= 0 and x <= max_x and y <= max_y

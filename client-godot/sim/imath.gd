@@ -26,6 +26,39 @@ static func floor_mod(a: int, b: int) -> int:
 	return a - floor_div(a, b) * b
 
 
+static func div_trunc(a: int, b: int) -> int:
+	# Truncamento para zero (simetrico entre direcoes). Nunca usar / direto.
+	assert(b != 0, "divisao por zero")
+	var sign_neg: bool = (a < 0) != (b < 0)
+	var aa: int = absi(a)
+	var bb: int = absi(b)
+	var q: int = _udiv_pos(aa, bb)
+	if sign_neg:
+		return -q
+	return q
+
+
+static func isqrt(n: int) -> int:
+	# Raiz quadrada inteira (piso), deterministica. n >= 0.
+	assert(n >= 0, "isqrt de negativo")
+	if n == 0:
+		return 0
+	if n == 1:
+		return 1
+	# Estimativa inicial: maior potencia-de-dois <= sqrt(n)
+	var x: int = n
+	var y: int = _udiv_pos(x + 1, 2)
+	while y < x:
+		x = y
+		y = _udiv_pos(x + _udiv_pos(n, x), 2)
+	# x eh floor(sqrt(n)) ou floor(sqrt(n))+1 em raros casos? garantir piso.
+	while (x + 1) * (x + 1) <= n:
+		x = x + 1
+	while x * x > n:
+		x = x - 1
+	return x
+
+
 static func ms_to_ticks(ms: int, ticks_per_second: int) -> int:
 	# Arredonda para cima: ceil(ms * tps / 1000), inteiro.
 	assert(ticks_per_second > 0, "ticks_per_second invalido")

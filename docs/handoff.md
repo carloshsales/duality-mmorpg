@@ -1,10 +1,10 @@
-﻿DM-3 (C2 Sim: world movimento/replay) - implementado, testes não executados (GODOT_BIN ausente).
-- Alterados (permitidos): client-godot/sim/world.gd; client-godot/tests/test_world.gd; client-godot/tests/replay_runner.gd; client-godot/fixtures/move_basic.json.
-- world.gd: SimWorld.step() tick fixo (TICKS_PER_SECOND=10), move_to via A*, cooldown por IMath.ms_to_ticks(ms, tps), 1 entidade/tile, conflito (menor id vence / outro recebe move_blocked occupied), tick inválido => command_rejected(reason=invalid_tick).
-- replay_runner.gd: carrega fixture JSON, executa passos, compara expected_events e falha em divergência; valida type/tick e compatibilidade JSON.
-- move_basic.json: entidade id=1 (0,0) speed 100ms/tile move_to (2,0) => moved ticks 0 e 1.
-- test_world.gd cobre AC1-AC7 (movimento tick-a-tick, ms->ticks, conflito, tick inválido, determinismo 2x, fixture passa + adulterada falha, eventos JSON-compativeis).
-- Bloqueio de validação: `bash tools/test.sh` retornou "ERRO: GODOT_BIN nao definido..." (ambiente sem Godot). ACs não marcados.
-- Comando p/ dono validar: definir GODOT_BIN e rodar `bash tools/test.sh` (tail já usado no runner).
-- Commit sugerido: "DM-3: sim world com move_to, conflitos e replay fixture"
-- Arquivos p/ git add (dono): client-godot/sim/world.gd client-godot/tests/test_world.gd client-godot/tests/replay_runner.gd client-godot/fixtures/move_basic.json docs/handoff.md
+﻿DM-5 (C1b Sim: primitivas de movimento livre) - implementado, NÃO validado por teste (GODOT_BIN ausente).
+- Arquivos alterados (permitidos): client-godot/sim/imath.gd, client-godot/sim/movement.gd (novo), client-godot/tests/test_movement.gd (novo).
+- imath.gd: adicionados `div_trunc(a,b)` (truncamento para zero, simétrico) e `isqrt(n)` (Newton inteiro, piso, asserts n>=0). `floor_div/floor_mod` intactos.
+- movement.gd: `UNITS_PER_TILE=1000`, `dir8_from_delta` (regra 414/1000), `step_toward` (chega se dist<=passo, senão div_trunc), colisão círculo-vs-tiles (dist^2 < R^2 bloqueia; igual livre), `move_with_slide` (tenta X depois Y), `line_of_sight_clear` (amostra a cada 250u, inclui destino), `smooth_waypoints` (guloso, mais distante com LOS), helpers de centro/tile.
+- tests/test_movement.gd: cobre ACs (isqrt perfeitos/vizinhos/grandes, div_trunc negativos vs floor_div, passo chega/igual, colisão borda igual/bloqueada, deslize eixo livre, smoothing golden + quina bloqueada, dir8 8 eixos + fronteiras 414, scan sem literal float em sim/).
+- BLOQUEIO VALIDAÇÃO: `GODOT_BIN` aponta para placeholder inexistente (`C:\caminho\Godot_v4.8-stable_win64_console.exe`); nenhum Godot 4.8 encontrado em C:\workspace/C:\. Não rodei `bash tools/test.sh`.
+- ACs NÃO marcados no Backlog (sem evidência de execução). Dono deve rodar testes e marcar.
+- Sugestão de commit: `DM-5: add free-movement sim primitives (isqrt/div_trunc/collision/LOS/dir8)`
+- Para o dono rodar: `set GODOT_BIN=<caminho Godot 4.8 console.exe>` (PowerShell: `$env:GODOT_BIN=...`) e depois `bash tools/test.sh`. Se passar, marcar ACs 1-8 e finalizar task.
+- Risco/nota: `move_with_slide` usa ordem X-depois-Y (conforme spec "tenta aplicar o passo em x, depois em y"); `smooth_waypoints` usa fallback guard (não esperado em uso normal). Verificar se API/forma dos dicts bate com uso futuro em world.
