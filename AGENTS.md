@@ -51,3 +51,11 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 - O agente roda apenas tools/test.sh e leitura de arquivos.
 - Ao terminar: handoff de até 10 linhas com a mensagem de commit sugerida e a lista de arquivos alterados, para o dono rodar `git add` dos arquivos certos.
 - Critérios [MANUAL] são só do dono. O agente nunca os marca.
+
+## Arte provisória
+Ordem de preferência:
+1. Formas básicas do Godot, feitas por código: no 2D, _draw() e Polygon2D; no 3D, MeshInstance3D com BoxMesh, CapsuleMesh, CylinderMesh e SphereMesh. Cor sólida por papel, sem textura.
+2. Blender só se a task tiver o rótulo "blender" e a forma não puder ser feita com o item 1, ou se a task for de validar o pipeline. Só primitivas, sem rig e sem animação, no máximo 3 modelos por task, no máximo 1 captura por modelo, exportar .glb em client-godot/assets/models/.
+3. Nunca usar geradores externos (Meshy, Tripo, Sketchfab, Polyhaven) nem baixar assets.
+- No Blender, se pedir "commit" ou "revert" de preview, parar e avisar o dono. Trust Agent Scripts fica desligado.
+- Parar e escrever o bloqueio no handoff após 3 tentativas falhas ou ~25 chamadas.

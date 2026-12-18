@@ -36,7 +36,7 @@ func run_fixture(path: String) -> Dictionary:
 	var w: int = int(map_data.get("width", 0))
 	var h: int = int(map_data.get("height", 0))
 	var g: SimGrid = SimGrid.new(w, h)
-	var walls_v: Variant = map_data.get("walls", [] as Array)
+	var walls_v: Variant = data.get("walls", [] as Array)
 	if typeof(walls_v) == TYPE_ARRAY:
 		var walls: Array = walls_v as Array
 		for i in range(walls.size()):
@@ -102,6 +102,7 @@ func run_fixture(path: String) -> Dictionary:
 	if (result["errors"] as Array[String]).is_empty():
 		result["ok"] = true
 	return result
+
 
 func _normalize_command(cmd: Dictionary) -> Dictionary:
 	# Copia apenas campos conhecidos (fixture/command format do MVP).

@@ -1,10 +1,9 @@
-﻿DM-5 (C1b Sim: primitivas de movimento livre) - implementado, NÃO validado por teste (GODOT_BIN ausente).
-- Arquivos alterados (permitidos): client-godot/sim/imath.gd, client-godot/sim/movement.gd (novo), client-godot/tests/test_movement.gd (novo).
-- imath.gd: adicionados `div_trunc(a,b)` (truncamento para zero, simétrico) e `isqrt(n)` (Newton inteiro, piso, asserts n>=0). `floor_div/floor_mod` intactos.
-- movement.gd: `UNITS_PER_TILE=1000`, `dir8_from_delta` (regra 414/1000), `step_toward` (chega se dist<=passo, senão div_trunc), colisão círculo-vs-tiles (dist^2 < R^2 bloqueia; igual livre), `move_with_slide` (tenta X depois Y), `line_of_sight_clear` (amostra a cada 250u, inclui destino), `smooth_waypoints` (guloso, mais distante com LOS), helpers de centro/tile.
-- tests/test_movement.gd: cobre ACs (isqrt perfeitos/vizinhos/grandes, div_trunc negativos vs floor_div, passo chega/igual, colisão borda igual/bloqueada, deslize eixo livre, smoothing golden + quina bloqueada, dir8 8 eixos + fronteiras 414, scan sem literal float em sim/).
-- BLOQUEIO VALIDAÇÃO: `GODOT_BIN` aponta para placeholder inexistente (`C:\caminho\Godot_v4.8-stable_win64_console.exe`); nenhum Godot 4.8 encontrado em C:\workspace/C:\. Não rodei `bash tools/test.sh`.
-- ACs NÃO marcados no Backlog (sem evidência de execução). Dono deve rodar testes e marcar.
-- Sugestão de commit: `DM-5: add free-movement sim primitives (isqrt/div_trunc/collision/LOS/dir8)`
-- Para o dono rodar: `set GODOT_BIN=<caminho Godot 4.8 console.exe>` (PowerShell: `$env:GODOT_BIN=...`) e depois `bash tools/test.sh`. Se passar, marcar ACs 1-8 e finalizar task.
-- Risco/nota: `move_with_slide` usa ordem X-depois-Y (conforme spec "tenta aplicar o passo em x, depois em y"); `smooth_waypoints` usa fallback guard (não esperado em uso normal). Verificar se API/forma dos dicts bate com uso futuro em world.
+﻿# Handoff DM-10 (C5a Sim)
+- Status: implementação no escopo; testes NÃO executados (bloqueio de ambiente, 3 tentativas).
+- Feito: `sim/damage.gd` (max(1, atk*100/(100+def), int)); `sim/combat.gd`; `world.gd` comando `attack` (persegue até attack_range, intervalo em ticks, eventos attacked/damaged/died+killer_id), rejeições target_not_found/invalid_target/target_dead; `move_to` cancela ataque; passivo atacado retalia para chase.
+- Ordem/morte: combate do jogador antes da fase de mobs; mob morto não age; morte por combate marca dead/hp=0 e agenda respawn (hp restaurado no respawn).
+- Teste/fixture: `tests/test_combat.gd` + `fixtures/combat_player.json` criados (inclui mismatch). Sem evidência de execução.
+- Bloqueio: `bash tools/test.sh` falhou porque `GODOT_BIN=C:\caminho\Godot_v4.8-stable_win64_console.exe` não existe e não há godot no PATH.
+- Critérios DM-10 não marcados. Sem git/commit. Arquivos: sim/damage.gd, sim/combat.gd, sim/world.gd, sim/spawner.gd(restaurado original), tests/test_combat.gd, fixtures/combat_player.json.
+- Commit sugerido: `feat(sim): add player attack damage and combat fixture (DM-10)`
+- Dono: ajustar GODOT_BIN real e rodar `bash tools/test.sh`; depois git add/commit/push.

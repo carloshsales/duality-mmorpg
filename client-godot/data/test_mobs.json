@@ -1,0 +1,30 @@
+{
+  "mobs": [
+    {
+      "id_tipo": "slime",
+      "name": "Slime",
+      "level": 1,
+      "hp": 10,
+      "speed": 500,
+      "radius": 300,
+      "behavior": "passive",
+      "aggro_range": 0,
+      "leash_range": 0,
+      "attack_range": 800,
+      "respawn_ms": 5000
+    },
+    {
+      "id_tipo": "wolf",
+      "name": "Wolf",
+      "level": 2,
+      "hp": 20,
+      "speed": 700,
+      "radius": 300,
+      "behavior": "aggressive",
+      "aggro_range": 3000,
+      "leash_range": 5000,
+      "attack_range": 900,
+      "respawn_ms": 8000
+    }
+  ]
+}
