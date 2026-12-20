@@ -9,6 +9,7 @@ MMORPG de ação 3D estilizado, só desktop, Godot 4.8 (GDScript), renderer Comp
 - Uma task por sessão. Só altere os arquivos permitidos pela task.
 - Após 3 tentativas falhas ou ~40 chamadas, pare e escreva o bloqueio em docs/handoff.md.
 - Ao terminar, marque só os critérios que passaram. Critérios [MANUAL] são só do dono, nunca os marque.
+- Liste no handoff tudo o que for [MANUAL] na ordem correta para o usuário aplicar (passo a passo, na sequência em que deve ser feito), com os caminhos dos arquivos involved.
 - Handoff em docs/handoff.md com até 10 linhas e a mensagem de commit sugerida. docs/decisions.md é só de acrescentar.
 
 ## Arte provisória

@@ -11,9 +11,14 @@ config_version=5
 [application]
 
 config/name="Duality MMORPG"
-run/main_scene="res://view/main.tscn"
+run/main_scene="res://spike/spike.tscn"
 config/features=PackedStringArray("4.8")
 
 [dotnet]
 
 project/assembly_name="Duality MMORPG"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

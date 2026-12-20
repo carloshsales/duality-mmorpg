@@ -1,0 +1,27 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://spike/spike.gd" id="1_spike"]
+[ext_resource type="Script" path="res://spike/camera_rig.gd" id="2_camera"]
+[ext_resource type="Script" path="res://spike/player_view.gd" id="3_player"]
+[ext_resource type="Script" path="res://spike/mob_spawner.gd" id="4_mobs"]
+[ext_resource type="Script" path="res://spike/quality_presets.gd" id="5_presets"]
+[ext_resource type="Script" path="res://spike/perf_overlay.gd" id="6_overlay"]
+
+[node name="Spike" type="Node3D"]
+script = ExtResource("1_spike")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_camera")
+
+[node name="Player" type="Node3D" parent="."]
+position = Vector3(0, 0, 0)
+script = ExtResource("3_player")
+
+[node name="MobSpawner" type="Node3D" parent="."]
+script = ExtResource("4_mobs")
+
+[node name="QualityPresets" type="Node" parent="."]
+script = ExtResource("5_presets")
+
+[node name="PerfOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("6_overlay")

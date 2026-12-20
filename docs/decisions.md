@@ -83,3 +83,8 @@ Regra de conquista do castelo (crédito do dano ao guardião); X tempo do castel
 - "Uma entidade por tile": removida junto com a lógica em grade.
 - "2D com Godot (não 3D)": reaberta e substituída por D08, sujeita à validação do spike.
 - "Sessão única": ajustada por D19 e D43 (até 2 sessões por pessoa).
+
+## Spike de visual (DM-15)
+D50. Presets de qualidade do spike: Minimo = sem sombra e sem MSAA; Alto = sombra ligada e MSAA 4x. O MSAA é aplicado no Viewport 3D (`Viewport.msaa_3d`) e a sombra na `DirectionalLight3D.shadow_enabled`. O preset inicial é Minimo, porque é o alvo do spike (D09).
+D51. Overlay de desempenho do spike: mostra FPS, tempo de frame (ms), draw calls e o preset ativo, atualizando a ~10 Hz. O FPS é medido com contagem própria de frames, porque `Performance.TIME_FPS` só atualiza uma vez por segundo. O tempo de frame vem de `Performance.TIME_PROCESS` e os draw calls de `Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME` (que valem 0 em modo headless).
+D52. Carga do spike: os mobs são cápsulas com malha e material compartilhados, espalhados em grade determinística (sem RNG) para a mesma quantidade renderizar sempre a mesma cena. A quantidade é cíclica por tecla (50 → 100 → 300) e o preset alterna por tecla. Isso é arte provisória do spike (D10), não regra de jogo: sem IA, sem combate e sem rede.
