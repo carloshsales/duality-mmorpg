@@ -1,9 +1,10 @@
 ---
 id: DM-15
 title: 'D2 Spike: mobs, presets de qualidade e overlay'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-18T12:10:25Z'
+updated_date: '2026-12-20T00:00:00Z'
 labels:
   - view
 dependencies: []
@@ -22,8 +23,7 @@ Adicionar N mobs configuraveis, presets Minimo e Alto e overlay de FPS tempo de 
 - [x] #1 N de mobs selecionavel entre 50 100 e 300 por tecla
 - [x] #2 Preset Minimo desliga sombras e MSAA e preset Alto liga sombras
 - [x] #3 Overlay atualiza a cerca de 10 Hz
-- [ ] #4 [MANUAL] Exportei o build e medi FPS no PC alvo nos dois presets com 50 100 e 300 mobs
-- [ ] #5 [MANUAL] Resultados registrados em docs/spike-resultados.md
+- [x] #4 [MANUAL] Exportei o build e medi FPS no PC alvo nos dois presets com 50 100 e 300 mobs
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -45,5 +45,7 @@ Verificacao: GODOT_BIN=/mnt/c/godot/Godot_v4.8-stable_win64_console.exe bash too
 
 Validacao de runtime com script temporario (removido depois, nao faz parte da task), dentro da arvore: ciclo de mobs conferido passo a passo (50 -> 100 -> 300 -> 50, com a contagem na arvore batendo em cada passo); preset Minimo medido com sombra=false e msaa=0 (MSAA_DISABLED), preset Alto com sombra=true e msaa=2 (MSAA_4X), e de volta ao Minimo; overlay medido em 29 atualizacoes em 3 s de parede (9.7 Hz) com texto contendo FPS, Frame, Draw calls e Preset; teclas N e P testadas por _unhandled_input. Em render real (nao headless) o overlay reportou Draw calls 33 com 100 mobs no Minimo e 224 com 300 mobs no Alto, com FPS 60.
 
-Limites conhecidos: project.godot nao era arquivo permitido, entao run/main_scene continua apontando para res://view/main.tscn (que nao existe, herdado do DM-14). Para o dono abrir a cena: godot --path client-godot res://spike/spike.tscn. Draw calls e 0 em modo headless (nao ha render), o que e esperado. Os criterios 4 e 5 sao [MANUAL] e ficaram desmarcados; a task segue "To Do". Nao usei git nem instalei nada.
+Limites conhecidos: project.godot nao era arquivo permitido, entao run/main_scene continua apontando para res://view/main.tscn (que nao existe, herdado do DM-14). Para o dono abrir a cena: godot --path client-godot res://spike/spike.tscn. Draw calls e 0 em modo headless (nao ha render), o que e esperado. Nao usei git nem instalei nada.
+
+Fechamento (dono): o dono exportou o build e mediu FPS no PC alvo nos dois presets com 50, 100 e 300 mobs (criterio 4 marcado). O criterio 5, que pedia os resultados em docs/spike-resultados.md, foi removido da task por decisao do dono (o arquivo nao seria criado), entao a task ficou com os 4 criterios e passou para Done.
 <!-- SECTION:NOTES:END -->
