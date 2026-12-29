@@ -1,0 +1,104 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://view/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://view/third_person_camera.gd" id="2_camera"]
+
+[sub_resource type="Environment" id="env_main"]
+background_mode = 1
+background_color = Color(0.6, 0.78, 0.92, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.9, 0.92, 0.95, 1)
+ambient_light_energy = 0.6
+
+[sub_resource type="StandardMaterial3D" id="mat_ground"]
+albedo_color = Color(0.35, 0.55, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="mesh_ground"]
+material = SubResource("mat_ground")
+size = Vector3(100, 1, 100)
+
+[sub_resource type="StandardMaterial3D" id="mat_block"]
+albedo_color = Color(0.6, 0.6, 0.63, 1)
+
+[sub_resource type="BoxMesh" id="mesh_block_small"]
+material = SubResource("mat_block")
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxMesh" id="mesh_block_large"]
+material = SubResource("mat_block")
+size = Vector3(3, 3, 3)
+
+[sub_resource type="BoxMesh" id="mesh_block_wall"]
+material = SubResource("mat_block")
+size = Vector3(6, 1.5, 1)
+
+[sub_resource type="BoxMesh" id="mesh_block_pillar"]
+material = SubResource("mat_block")
+size = Vector3(2, 4, 2)
+
+[sub_resource type="BoxMesh" id="mesh_block_slab"]
+material = SubResource("mat_block")
+size = Vector3(3, 1, 3)
+
+[sub_resource type="StandardMaterial3D" id="mat_player"]
+albedo_color = Color(0.2, 0.45, 0.9, 1)
+
+[sub_resource type="CapsuleMesh" id="mesh_player"]
+material = SubResource("mat_player")
+radius = 0.4
+height = 1.8
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.382683, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.55667, 0, 10, 0)
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("mesh_ground")
+
+[node name="Obstacles" type="Node3D" parent="."]
+
+[node name="Block1" type="MeshInstance3D" parent="Obstacles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1, -8)
+mesh = SubResource("mesh_block_small")
+
+[node name="Block2" type="MeshInstance3D" parent="Obstacles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.5, -6)
+mesh = SubResource("mesh_block_large")
+
+[node name="Block3" type="MeshInstance3D" parent="Obstacles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, -15)
+mesh = SubResource("mesh_block_wall")
+
+[node name="Block4" type="MeshInstance3D" parent="Obstacles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 2, 5)
+mesh = SubResource("mesh_block_pillar")
+
+[node name="Block5" type="MeshInstance3D" parent="Obstacles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0.5, 6)
+mesh = SubResource("mesh_block_slab")
+
+[node name="Block6" type="MeshInstance3D" parent="Obstacles"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1, 13)
+mesh = SubResource("mesh_block_small")
+
+[node name="Player" type="Node3D" parent="."]
+script = ExtResource("1_player")
+camera_rig = NodePath("../CameraRig")
+
+[node name="Mesh" type="MeshInstance3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("mesh_player")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_camera")
+target = NodePath("../Player")
+
+[node name="Camera" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 6)
+current = true

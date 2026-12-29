@@ -1,10 +1,10 @@
 # Handoff — 29/12/2026
 
-Feito: projeto Godot 4.8 (Compatibility) em `client-godot/project.godot`; `tools/test.sh` (GODOT_BIN ou `C:\godot\Godot_v4.8-stable_win64_console.exe`; sai 2 quando não consegue rodar); runner em `client-godot/tests/run_tests.gd`; fumaça em `client-godot/tests/test_smoke.gd`.
-Convenção de teste: `test_*.gd` em `client-godot/tests/` (inclui subpastas), extends RefCounted, métodos `test_*()` sem argumentos; passa quem retorna `true`, falha quem retorna `false` ou uma String (o motivo).
-Verificado com arquivos temporários: sem GODOT_BIN roda e sai 0; arquivo com erro de sintaxe vira FAIL com a mensagem do parser, a contagem sobe e sai 1.
-Pendente: câmera e movimento; `README.md` ainda é o antigo; para o dono decidir: teste automático do próprio runner e tempo máximo de execução.
-Gate: funcionou nesta sessão (comando fora da lista foi negado); se algum rodar sem pedir aprovação, avisar o dono antes de seguir.
-Próxima task, em sessão nova: câmera em terceira pessoa e movimento WASD, com a cena principal.
-Testes: `bash tools/test.sh` → 1 passou 0 falhou.
-Commit: feat: base do cliente Godot 4.8 e runner de teste headless
+Feito: cena principal `client-godot/scenes/main.tscn` (terreno 100 × 100 m, 6 blocos, cápsula, luz e ambiente), definida em `project.godot` com as ações WASD; `view/player.gd` (movimento temporário, 5 m/s relativo à câmera) e `view/third_person_camera.gd` (segue, olha, mouse livre, inclinação de −10° a 75°).
+Testes novos: `test_main_scene.gd`, `test_third_person_camera.gd`, `test_player_movement.gd`. Os testes rodam antes de a raiz entrar na árvore, então chamam os callbacks dos nós; a cena não é executada na árvore e `_ready` (captura do mouse) fica sem teste.
+Decisão do dono: sem colisão na view por enquanto. Os blocos não bloqueiam o jogador, a câmera passa por eles e não há limite de mapa; posição e orientação do jogador são provisórias. A colisão fica para a sim, como o dono escolheu; o limite de mapa não foi decidido.
+Gate: `git show` e `git remote -v` foram negados; um `Remove-Item` (teste temporário que eu tinha criado) rodou sem pedir aprovação.
+Pendente: `README.md` ainda é o antigo; `docs/decisoes.md` não registra a decisão de colisão (fora dos arquivos permitidos); guarda de `get_node` nos scripts da view; para o dono decidir: teste automático do próprio runner, tempo máximo de execução e como verificar a cena rodando na árvore.
+Próxima task, em sessão nova: sim (grade, RNG, `imath`, mundo, movimento, tick).
+Testes: `bash tools/test.sh` → 9 passou 0 falhou.
+Commit: feat: cena principal com camera em terceira pessoa e movimento WASD
