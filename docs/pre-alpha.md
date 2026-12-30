@@ -150,13 +150,13 @@ A diferença para o PoE2 está nos efeitos sobre as habilidades e na quantidade 
 
 Premissas: 1 tile = 1000 subunidades = 1 m. Jogador nível 1: HP 1000, ataque 100, defesa 0, golpe básico a cada 1000 ms, alcance 1000, velocidade 5000 subunidades/s. Dano = ataque × 1000 ÷ (1000 + defesa), mínimo 1.
 
-| Mob | Papel | HP | Dano | Intervalo | Velocidade | Aggro | Leash | Respawn | XP |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Limo | passivo; só revide | 300 | 50 | 1500 ms | 3000 | — | — | 8000 ms | 100 |
-| Lobo | agressivo e rápido | 450 | 90 | 1200 ms | 5500 | 2000 | 4000 | 12000 ms | 180 |
-| Brutamontes | lento; golpe em área pequena com aviso de 800 ms | 1400 | 220 | 2500 ms | 3000 | 1500 | 3000 | 20000 ms | 500 |
+| Mob | Papel | HP | Dano | Intervalo | Alcance | Velocidade | Aggro | Leash | Respawn | XP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Limo | passivo; só revide | 300 | 50 | 1500 ms | 1000 | 3000 | — | — | 8000 ms | 100 |
+| Lobo | agressivo e rápido | 450 | 90 | 1200 ms | 1000 | 5500 | 2000 | 4000 | 12000 ms | 180 |
+| Brutamontes | lento; golpe em área de raio 2,5 m no próprio mob, com aviso de 800 ms dentro do intervalo | 1400 | 220 | 2500 ms | 1000 | 3000 | 1500 | 3000 | 20000 ms | 500 |
 
-Mapa de 100 × 100 tiles (100 m × 100 m): spawn no centro da borda sul; limos nos 30 m do sul (8 grupos de 3); lobos na faixa do meio (6 grupos de 3); brutamontes nos 25 m do norte (4 grupos de 2); arena do Colosso no extremo norte, círculo de raio 15 m, com entrada por um corredor de 5 m; cerca de 20 rochas como obstáculo. XP por nível = 1000 × nível.
+Mapa de 100 × 100 tiles (100 m × 100 m): spawn no centro da borda sul; limos nos 30 m do sul (8 grupos de 3); lobos na faixa do meio (6 grupos de 3); brutamontes nos 25 m do norte (4 grupos de 2); arena do Colosso no extremo norte, círculo de raio 15 m, com entrada por um corredor de 5 m; cerca de 20 rochas de 1 tile como obstáculo, em posições fixas. XP por nível = 1000 × nível.
 
 ## Boss
 

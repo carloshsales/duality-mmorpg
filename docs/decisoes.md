@@ -50,6 +50,7 @@
 - D35 — Itens, inventário e poções aprovados: status base por slot, multiplicador de raridade, pesos de drop, bolsa de 50 espaços, pilhas de 99, poções comum 350 e incomum 500 fixos, raro 30% e épico 50% do HP máximo, sem poções acima de épico.
 - D36 — Combate: ataque básico de 100% do ataque a cada 1000 ms, alcance de 1 m, alvo mais próximo no arco de 90°; esquiva de 3 m em 400 ms com i-frames nos primeiros 300 ms; sem crítico, precisão ou bloqueio; o nível não muda status base; respec grátis em qualquer lugar; o boss se chama Colosso.
 - D37 — Git: o agente pode fazer `add`, `commit` e `push` na `main`. Qualquer outro comando que mude o repositório continua com o dono.
+- D38 — Combate na sim (task 3): alcance do golpe dos mobs = 1000 subunidades, igual ao golpe básico do jogador; golpe em área do Brutamontes = círculo de raio 2500 centrado no próprio mob, com o aviso de 800 ms dentro do intervalo de 2500 ms; as cerca de 20 rochas do mapa são 1 tile bloqueado cada, em posições fixas e sem A* — mobs e jogador deslizam nelas, e um mob pode prender-se se o alvo ficar exatamente atrás de uma rocha. A task está em `docs/tarefas/task-03-combate.md`.
 
 ## A confirmar
 
